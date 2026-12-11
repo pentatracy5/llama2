@@ -16,9 +16,10 @@ __device__ __forceinline__ T silu(const T in)
 template <typename T, unsigned int BYTE_SIZE>
 __device__ __forceinline__ Vec<T, BYTE_SIZE> silu(const Vec<T, BYTE_SIZE> &in)
 {
+    constexpr unsigned int vlen = Vec<T, BYTE_SIZE>::vec_len;
     Vec<T, BYTE_SIZE> out;
-#pragma unroll Vec < T, BYTE_SIZE> ::vec_len
-    for (unsigned int i = 0; i < Vec<T, BYTE_SIZE>::vec_len; i++)
+#pragma unroll vlen
+    for (unsigned int i = 0; i < vlen; i++)
         out[i] = silu<T>(in[i]);
     return out;
 }

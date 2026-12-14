@@ -28,10 +28,13 @@ __global__ void fused_add_residual_rmsnorm_kernel(const unsigned int num_input_t
     VECTYPE *vec_x = reinterpret_cast<VECTYPE *>(x);
     VECTYPE *vec_residual = reinterpret_cast<VECTYPE *>(residual);
 
-    unsigned int idx = threadIdx.x;
-    const unsigned int lane_id = idx % WARP_SIZE;
-    const unsigned int idx_stride = blockDim.x;
+    const unsigned int tid = threadIdx.x;
+    const unsigned int lane_id = tid & (WARP_SIZE - 1);
+    const unsigned int warp_id = tid / WARP_SIZE;
     const unsigned int vec_embed_dim = embed_dim / (vlen * shared_vlen);
+
+    unsigned int idx = tid;
+    const unsigned int idx_stride = blockDim.x;
     while (idx < vec_embed_dim)
     {
         const VECTYPE temp = vec_weights[idx];
@@ -46,13 +49,10 @@ __global__ void fused_add_residual_rmsnorm_kernel(const unsigned int num_input_t
     float variance;
     unsigned int token_idx = blockIdx.x;
     const unsigned int token_idx_stride = gridDim.x;
-    const unsigned int tid = threadIdx.x;
-    const unsigned int laneid = tid & (WARP_SIZE - 1);
-    const unsigned int warpid = tid >> 5;
     while (token_idx < num_input_tokens)
     {
         variance = 0.f;
-        idx = threadIdx.x;
+        idx = tid;
         while (idx < vec_embed_dim)
         {
             VECTYPE in = vec_x[token_idx * vec_embed_dim + idx];
@@ -71,8 +71,8 @@ __global__ void fused_add_residual_rmsnorm_kernel(const unsigned int num_input_t
         }
 
         variance = shuffle_warp_reduce<WARP_SIZE, float, AddOp>(variance);
-        if (0 == laneid)
-            reduce_buf[warpid] = variance;
+        if (0 == lane_id)
+            reduce_buf[warp_id] = variance;
         __syncthreads();
         if (tid < WARPS_PER_BLOCK)
             variance = shuffle_warp_reduce<WARPS_PER_BLOCK, float, AddOp>(reduce_buf[tid]);
@@ -82,7 +82,7 @@ __global__ void fused_add_residual_rmsnorm_kernel(const unsigned int num_input_t
         T inv_var = reduce_buf[0];
         __syncthreads();
 
-        idx = threadIdx.x;
+        idx = tid;
         while (idx < vec_embed_dim)
         {
             const unsigned int offset = idx / WARP_SIZE * WARP_SIZE * vlen;
@@ -113,7 +113,7 @@ void launch_fused_add_residual_rmsnorm(const Tensor<T> &weights,
     assert(weights.shape()[0] == embed_dim && "Incorrect rmsnorm weight size");
 
     const dim3 threads_per_block{THREADS_PER_BLOCK};
-    const dim3 n_threads{std::min(NUM_BLOCKS_X, x.shape()[0]) * threads_per_block.x};
+    const dim3 n_threads{std::min(NUM_BLOCKS_X, num_input_tokens) * threads_per_block.x};
     constexpr unsigned int WARP_GROUP_BYTES = WARP_SIZE * CUDA_VEC_LS_BYTE_SIZE;
     const unsigned int weight_bytes = ((embed_dim * sizeof(T) + WARP_GROUP_BYTES - 1) / WARP_GROUP_BYTES) * WARP_GROUP_BYTES;
     const unsigned int shared_mem_bytes = WARPS_PER_BLOCK * sizeof(float) + weight_bytes;

@@ -33,11 +33,11 @@ void launch_build_padding_index_maps(const unsigned int num_input_tokens,
                                      Tensor<unsigned int> &seq_offsets)
 {
     const dim3 threads_per_block{THREADS_PER_BLOCK};
-    const dim3 nthreads{std::min(NUM_BLOCKS_X * threads_per_block.x, num_input_tokens)};
-    CUDA_LAUNCH(build_padding_index_maps_kernel, nthreads, threads_per_block)(num_input_tokens,
-                                                                              unpad_to_pad_idx.shape()[1],
-                                                                              seq_lens.data(),
-                                                                              unpad_to_pad_idx.data(),
-                                                                              seq_offsets.data());
+    const dim3 n_threads{std::min(NUM_BLOCKS_X * threads_per_block.x, num_input_tokens)};
+    CUDA_LAUNCH(build_padding_index_maps_kernel, n_threads, threads_per_block)(num_input_tokens,
+                                                                               unpad_to_pad_idx.shape()[1],
+                                                                               seq_lens.data(),
+                                                                               unpad_to_pad_idx.data(),
+                                                                               seq_offsets.data());
     CUDA_KERNEL_LAUNCH_CHECK();
 }

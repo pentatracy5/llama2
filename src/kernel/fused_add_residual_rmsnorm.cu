@@ -113,15 +113,15 @@ void launch_fused_add_residual_rmsnorm(const Tensor<T> &weights,
     assert(weights.shape()[0] == embed_dim && "Incorrect rmsnorm weight size");
 
     const dim3 threads_per_block{THREADS_PER_BLOCK};
-    const dim3 nthreads{std::min(NUM_BLOCKS_X, x.shape()[0]) * threads_per_block.x};
+    const dim3 n_threads{std::min(NUM_BLOCKS_X, x.shape()[0]) * threads_per_block.x};
     constexpr unsigned int WARP_GROUP_BYTES = WARP_SIZE * CUDA_VEC_LS_BYTE_SIZE;
     const unsigned int weight_bytes = ((embed_dim * sizeof(T) + WARP_GROUP_BYTES - 1) / WARP_GROUP_BYTES) * WARP_GROUP_BYTES;
     const unsigned int shared_mem_bytes = WARPS_PER_BLOCK * sizeof(float) + weight_bytes;
-    CUDA_LAUNCH_SHAREDMEM((fused_add_residual_rmsnorm_kernel<T, add_residual>), nthreads, threads_per_block, shared_mem_bytes)(num_input_tokens,
-                                                                                                                               embed_dim,
-                                                                                                                               weights.data(),
-                                                                                                                               x.data(),
-                                                                                                                               residual.data());
+    CUDA_LAUNCH_SHAREDMEM((fused_add_residual_rmsnorm_kernel<T, add_residual>), n_threads, threads_per_block, shared_mem_bytes)(num_input_tokens,
+                                                                                                                                embed_dim,
+                                                                                                                                weights.data(),
+                                                                                                                                x.data(),
+                                                                                                                                residual.data());
     CUDA_KERNEL_LAUNCH_CHECK();
 }
 

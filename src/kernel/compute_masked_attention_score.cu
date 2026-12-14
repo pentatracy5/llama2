@@ -3,11 +3,11 @@
 #include <core/Tensor.cuh>
 #include <common/macro.h>
 #include <common/config.h>
+#include <algorithm>
+#include <cmath>
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 #include <device_launch_parameters.h>
-#include <cmath>
-#include <algorithm>
 
 template <typename T, typename MASK_T>
 __global__ void compute_masked_attention_score_kernel(const float scale,

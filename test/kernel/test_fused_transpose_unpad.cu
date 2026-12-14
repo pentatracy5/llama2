@@ -100,7 +100,7 @@ template <typename T>
 static void run_fused_transpose_unpad_test(unsigned int batch_size,
                                            unsigned int q_head_num,
                                            unsigned int q_cache_len,
-                                           unsigned int head_size,
+                                           unsigned int head_dim,
                                            const std::vector<unsigned int> &q_lens,
                                            float tolerance)
 {
@@ -111,7 +111,7 @@ static void run_fused_transpose_unpad_test(unsigned int batch_size,
 
     // Fill padded qkv with deterministic values.  Padding positions are also
     // filled, but the kernel should only read the first q_lens[b] tokens.
-    const unsigned int qkv_numel = batch_size * q_head_num * q_cache_len * head_size;
+    const unsigned int qkv_numel = batch_size * q_head_num * q_cache_len * head_dim;
     std::vector<float> qkv_f(qkv_numel);
     for (unsigned int i = 0; i < qkv_numel; ++i)
         qkv_f[i] = static_cast<float>(i % 53) * 0.1f - 1.0f;
@@ -121,7 +121,7 @@ static void run_fused_transpose_unpad_test(unsigned int batch_size,
     // float<->half round trip) when computing the expected result.
     const std::vector<float> qkv_expected_f = vector_to_float(qkv_h);
 
-    Tensor<T> qkv_d({batch_size, q_head_num, q_cache_len, head_size}, GPU);
+    Tensor<T> qkv_d({batch_size, q_head_num, q_cache_len, head_dim}, GPU);
     CUDA_CHECK(cudaMemcpy(qkv_d.data(), qkv_h.data(),
                           qkv_h.size() * sizeof(T), cudaMemcpyHostToDevice));
 
@@ -131,7 +131,7 @@ static void run_fused_transpose_unpad_test(unsigned int batch_size,
     CUDA_CHECK(cudaMemcpy(unpad_to_pad_idx_d.data(), unpad_to_pad_idx.data(),
                           unpad_to_pad_idx.size() * sizeof(unsigned int), cudaMemcpyHostToDevice));
 
-    Tensor<T> unpad_qkv_d({num_input_tokens, q_head_num * head_size}, GPU);
+    Tensor<T> unpad_qkv_d({num_input_tokens, q_head_num * head_dim}, GPU);
     CUDA_CHECK(cudaMemset(unpad_qkv_d.data(), 0,
                           unpad_qkv_d.numel() * sizeof(T)));
 
@@ -146,7 +146,7 @@ static void run_fused_transpose_unpad_test(unsigned int batch_size,
     // Build expected result on the host.  Invalid/padding positions stay 0
     // because we memset the output tensor before launching.
     const std::vector<unsigned int> seq_offsets = compute_seq_offsets(q_lens);
-    std::vector<float> expected(num_input_tokens * q_head_num * head_size, 0.0f);
+    std::vector<float> expected(num_input_tokens * q_head_num * head_dim, 0.0f);
     for (unsigned int b = 0; b < batch_size; ++b)
     {
         for (unsigned int t = 0; t < q_lens[b]; ++t)
@@ -154,12 +154,12 @@ static void run_fused_transpose_unpad_test(unsigned int batch_size,
             const unsigned int global_token = seq_offsets[b] + t;
             for (unsigned int h = 0; h < q_head_num; ++h)
             {
-                for (unsigned int d = 0; d < head_size; ++d)
+                for (unsigned int d = 0; d < head_dim; ++d)
                 {
                     const unsigned int src_offset =
-                        ((b * q_head_num + h) * q_cache_len + t) * head_size + d;
+                        ((b * q_head_num + h) * q_cache_len + t) * head_dim + d;
                     const unsigned int dst_offset =
-                        (global_token * q_head_num + h) * head_size + d;
+                        (global_token * q_head_num + h) * head_dim + d;
                     expected[dst_offset] = qkv_expected_f[src_offset];
                 }
             }
@@ -182,11 +182,11 @@ TEST(FusedTransposeUnpadTest, BasicTwoSequences)
     const unsigned int batch_size = 3;
     const unsigned int q_head_num = 4;
     const unsigned int q_cache_len = 16;
-    const unsigned int head_size = 16;
+    const unsigned int head_dim = 16;
     const std::vector<unsigned int> q_lens = {2, 5, 3};
 
     run_fused_transpose_unpad_test<float>(batch_size, q_head_num, q_cache_len,
-                                          head_size, q_lens, 1e-5f);
+                                          head_dim, q_lens, 1e-5f);
 }
 
 TEST(FusedTransposeUnpadTest, SingleSequence)
@@ -194,11 +194,11 @@ TEST(FusedTransposeUnpadTest, SingleSequence)
     const unsigned int batch_size = 1;
     const unsigned int q_head_num = 2;
     const unsigned int q_cache_len = 8;
-    const unsigned int head_size = 16;
+    const unsigned int head_dim = 16;
     const std::vector<unsigned int> q_lens = {6};
 
     run_fused_transpose_unpad_test<float>(batch_size, q_head_num, q_cache_len,
-                                          head_size, q_lens, 1e-5f);
+                                          head_dim, q_lens, 1e-5f);
 }
 
 TEST(FusedTransposeUnpadTest, IncrementalDecoding)
@@ -207,24 +207,24 @@ TEST(FusedTransposeUnpadTest, IncrementalDecoding)
     const unsigned int batch_size = 4;
     const unsigned int q_head_num = 2;
     const unsigned int q_cache_len = 8;
-    const unsigned int head_size = 16;
+    const unsigned int head_dim = 16;
     const std::vector<unsigned int> q_lens = {1, 1, 1, 1};
 
     run_fused_transpose_unpad_test<float>(batch_size, q_head_num, q_cache_len,
-                                          head_size, q_lens, 1e-5f);
+                                          head_dim, q_lens, 1e-5f);
 }
 
 TEST(FusedTransposeUnpadTest, LargerHeadDim)
 {
-    // head_size = 64 exercises the inner vector loop (vlen = 4 for float).
+    // head_dim = 64 exercises the inner vector loop (vlen = 4 for float).
     const unsigned int batch_size = 2;
     const unsigned int q_head_num = 2;
     const unsigned int q_cache_len = 32;
-    const unsigned int head_size = 64;
+    const unsigned int head_dim = 64;
     const std::vector<unsigned int> q_lens = {7, 9};
 
     run_fused_transpose_unpad_test<float>(batch_size, q_head_num, q_cache_len,
-                                          head_size, q_lens, 1e-5f);
+                                          head_dim, q_lens, 1e-5f);
 }
 
 // ------------------------------------------------------------------
@@ -235,9 +235,9 @@ TEST(FusedTransposeUnpadTest, HalfBasic)
     const unsigned int batch_size = 2;
     const unsigned int q_head_num = 2;
     const unsigned int q_cache_len = 8;
-    const unsigned int head_size = 16; // divisible by 8 for half vector loads
+    const unsigned int head_dim = 16; // divisible by 8 for half vector loads
     const std::vector<unsigned int> q_lens = {3, 4};
 
     run_fused_transpose_unpad_test<half>(batch_size, q_head_num, q_cache_len,
-                                         head_size, q_lens, 1e-3f);
+                                         head_dim, q_lens, 1e-3f);
 }

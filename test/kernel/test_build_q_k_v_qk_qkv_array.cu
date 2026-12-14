@@ -10,9 +10,9 @@
 // Helper: verify pointer arrays for one configuration.
 //
 // Tensors are 4-D row-major:
-//   q/qkv      : (batch_size, q_head_num, q_cache_len, head_size)
-//   q_decode/qkv_decode: (batch_size, q_head_num, 1, head_size)
-//   k/v        : (batch_size, kv_head_num, kv_cache_len, head_size)
+//   q/qkv      : (batch_size, q_head_num, q_cache_len, head_dim)
+//   q_decode/qkv_decode: (batch_size, q_head_num, 1, head_dim)
+//   k/v        : (batch_size, kv_head_num, kv_cache_len, head_dim)
 //   qk         : (batch_size, q_head_num, q_cache_len, kv_cache_len)
 //   qk_decode  : (batch_size, q_head_num, 1, kv_cache_len)
 //
@@ -26,19 +26,19 @@ static void run_pointer_array_test(unsigned int batch_size,
                                    unsigned int kv_head_num,
                                    unsigned int q_cache_len,
                                    unsigned int kv_cache_len,
-                                   unsigned int head_size)
+                                   unsigned int head_dim)
 {
     assert(q_head_num % kv_head_num == 0);
     const unsigned int q_heads_per_kv_head = q_head_num / kv_head_num;
 
-    Tensor<T> q({batch_size, q_head_num, q_cache_len, head_size}, GPU);
-    Tensor<T> k({batch_size, kv_head_num, kv_cache_len, head_size}, GPU);
-    Tensor<T> v({batch_size, kv_head_num, kv_cache_len, head_size}, GPU);
+    Tensor<T> q({batch_size, q_head_num, q_cache_len, head_dim}, GPU);
+    Tensor<T> k({batch_size, kv_head_num, kv_cache_len, head_dim}, GPU);
+    Tensor<T> v({batch_size, kv_head_num, kv_cache_len, head_dim}, GPU);
     Tensor<T> qk({batch_size, q_head_num, q_cache_len, kv_cache_len}, GPU);
-    Tensor<T> qkv({batch_size, q_head_num, q_cache_len, head_size}, GPU);
-    Tensor<T> q_decode({batch_size, q_head_num, 1, head_size}, GPU);
+    Tensor<T> qkv({batch_size, q_head_num, q_cache_len, head_dim}, GPU);
+    Tensor<T> q_decode({batch_size, q_head_num, 1, head_dim}, GPU);
     Tensor<T> qk_decode({batch_size, q_head_num, 1, kv_cache_len}, GPU);
-    Tensor<T> qkv_decode({batch_size, q_head_num, 1, head_size}, GPU);
+    Tensor<T> qkv_decode({batch_size, q_head_num, 1, head_dim}, GPU);
 
     const unsigned int array_len = batch_size * q_head_num;
     Tensor<void *> q_array({array_len}, GPU);
@@ -82,13 +82,13 @@ static void run_pointer_array_test(unsigned int batch_size,
     CUDA_CHECK(cudaMemcpy(qkv_decode_array_h.data(), qkv_decode_array.data(),
                           array_len * sizeof(void *), cudaMemcpyDeviceToHost));
 
-    const unsigned int q_stride = q_cache_len * head_size;
-    const unsigned int q_decode_stride = 1 * head_size;
-    const unsigned int kv_stride = kv_cache_len * head_size;
+    const unsigned int q_stride = q_cache_len * head_dim;
+    const unsigned int q_decode_stride = 1 * head_dim;
+    const unsigned int kv_stride = kv_cache_len * head_dim;
     const unsigned int qk_stride = q_cache_len * kv_cache_len;
     const unsigned int qk_decode_stride = 1 * kv_cache_len;
-    const unsigned int qkv_stride = q_cache_len * head_size;
-    const unsigned int qkv_decode_stride = 1 * head_size;
+    const unsigned int qkv_stride = q_cache_len * head_dim;
+    const unsigned int qkv_decode_stride = 1 * head_dim;
 
     for (unsigned int b = 0; b < batch_size; ++b)
     {
@@ -138,7 +138,7 @@ TEST(BuildQKVArrayTest, MhaSingleBatch)
                                   /*kv_head_num=*/4,
                                   /*q_cache_len=*/8,
                                   /*kv_cache_len=*/16,
-                                  /*head_size=*/32);
+                                  /*head_dim=*/32);
 }
 
 TEST(BuildQKVArrayTest, GqaSingleBatch)
@@ -149,7 +149,7 @@ TEST(BuildQKVArrayTest, GqaSingleBatch)
                                   /*kv_head_num=*/2,
                                   /*q_cache_len=*/4,
                                   /*kv_cache_len=*/8,
-                                  /*head_size=*/16);
+                                  /*head_dim=*/16);
 }
 
 TEST(BuildQKVArrayTest, GqaMultiBatch)
@@ -159,7 +159,7 @@ TEST(BuildQKVArrayTest, GqaMultiBatch)
                                   /*kv_head_num=*/2,
                                   /*q_cache_len=*/4,
                                   /*kv_cache_len=*/10,
-                                  /*head_size=*/8);
+                                  /*head_dim=*/8);
 }
 
 TEST(BuildQKVArrayTest, ManyQueryHeadsPerKvHead)
@@ -170,7 +170,7 @@ TEST(BuildQKVArrayTest, ManyQueryHeadsPerKvHead)
                                   /*kv_head_num=*/1,
                                   /*q_cache_len=*/2,
                                   /*kv_cache_len=*/4,
-                                  /*head_size=*/8);
+                                  /*head_dim=*/8);
 }
 
 TEST(BuildQKVArrayTest, ManyKvHeads)
@@ -181,7 +181,7 @@ TEST(BuildQKVArrayTest, ManyKvHeads)
                                   /*kv_head_num=*/64,
                                   /*q_cache_len=*/2,
                                   /*kv_cache_len=*/4,
-                                  /*head_size=*/8);
+                                  /*head_dim=*/8);
 }
 
 TEST(BuildQKVArrayTest, LargeBatch)
@@ -192,7 +192,7 @@ TEST(BuildQKVArrayTest, LargeBatch)
                                   /*kv_head_num=*/2,
                                   /*q_cache_len=*/4,
                                   /*kv_cache_len=*/8,
-                                  /*head_size=*/16);
+                                  /*head_dim=*/16);
 }
 
 TEST(BuildQKVArrayTest, HalfPrecision)
@@ -203,5 +203,5 @@ TEST(BuildQKVArrayTest, HalfPrecision)
                                  /*kv_head_num=*/2,
                                  /*q_cache_len=*/4,
                                  /*kv_cache_len=*/8,
-                                 /*head_size=*/16);
+                                 /*head_dim=*/16);
 }

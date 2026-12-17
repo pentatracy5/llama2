@@ -99,7 +99,7 @@ void launch_fused_pad_reshape_transpose_rope_kvcache_llama2(const Tensor<T> &inp
     const unsigned int q_cache_len = q.shape()[2];
     const unsigned int kv_cache_len = k.shape()[2];
     assert(kv_cache_len == v.shape()[2] && "k v cache length do not match");
-    const dim3 threads_per_block{WARP_SIZE, THREADS_PER_BLOCK / WARP_SIZE};
+    const dim3 threads_per_block{WARP_SIZE, WARPS_PER_BLOCK};
     const dim3 n_threads{std::min(NUM_BLOCKS_X, num_input_tokens) * threads_per_block.x, threads_per_block.y};
     CUDA_LAUNCH(fused_pad_reshape_transpose_rope_kvcache_llama2_kernel, n_threads, threads_per_block)(num_input_tokens,
                                                                                                       q_cache_len,

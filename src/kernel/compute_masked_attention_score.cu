@@ -34,12 +34,12 @@ __global__ void compute_masked_attention_score_kernel(const float scale,
         unsigned int head_id = blockIdx.y;
         while (head_id < q_head_num)
         {
-            const unsigned int qk_h_offset = (qk_batch_offset + head_id) * q_cache_len;
+            const unsigned int qk_head_offset = (qk_batch_offset + head_id) * q_cache_len;
 
             unsigned int q_id = blockIdx.x;
             while (q_id < q_len)
             {
-                const unsigned int qk_q_offset = (qk_h_offset + q_id) * kv_cache_len;
+                const unsigned int qk_q_offset = (qk_head_offset + q_id) * kv_cache_len;
                 const unsigned int mask_q_offset = (mask_batch_offset + q_id) * kv_cache_len;
 
                 float max_val = -FLT_MAX;

@@ -14,7 +14,7 @@ struct MaxOp
     static __host__ __device__ T invoke(T a, T b) { return a > b ? a : b; }
 };
 
-template <int warp_size, typename T, template <typename> class Op>
+template <int warp_size, typename T, template <typename> class Op, bool broadcast = false>
 __device__ __forceinline__ T shuffle_warp_reduce(T x)
 {
     constexpr unsigned int mask = (1ULL << warp_size) - 1;
@@ -28,5 +28,7 @@ __device__ __forceinline__ T shuffle_warp_reduce(T x)
         x = Op<T>::invoke(x, __shfl_down_sync(mask, x, 2));
     if (2 <= warp_size)
         x = Op<T>::invoke(x, __shfl_down_sync(mask, x, 1));
+    if (broadcast)
+        x = __shfl_sync(mask, x, 0);
     return x;
 }

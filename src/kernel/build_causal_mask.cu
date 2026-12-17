@@ -21,13 +21,13 @@ __global__ void build_causal_mask_kernel(const unsigned int batch_size,
     unsigned int seq_id = blockIdx.y;
     while (seq_id < batch_size)
     {
-        unsigned int seq_offset = seq_id * q_cache_len * kv_cache_len;
+        unsigned int batch_offset = seq_id * q_cache_len * kv_cache_len;
         unsigned int q_len = q_lens[seq_id];
         unsigned int kv_len = kv_lens[seq_id];
         unsigned int q_id = blockIdx.x;
         while (q_id < max_q_len)
         {
-            unsigned int q_offset = q_id * kv_cache_len + seq_offset;
+            unsigned int q_offset = q_id * kv_cache_len + batch_offset;
             unsigned int kv_id = threadIdx.x;
             while (kv_id < max_kv_len)
             {

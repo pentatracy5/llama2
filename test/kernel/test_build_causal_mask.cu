@@ -26,11 +26,11 @@ static void compute_expected_causal_mask(const std::vector<unsigned int> &q_lens
     {
         const unsigned int q_len = q_lens[seq_id];
         const unsigned int kv_len = kv_lens[seq_id];
-        const unsigned int seq_offset = seq_id * q_cache_len * kv_cache_len;
+        const unsigned int batch_offset = seq_id * q_cache_len * kv_cache_len;
 
         for (unsigned int q_id = 0; q_id < max_q_len; ++q_id)
         {
-            const unsigned int q_offset = q_id * kv_cache_len + seq_offset;
+            const unsigned int q_offset = q_id * kv_cache_len + batch_offset;
             for (unsigned int kv_id = 0; kv_id < max_kv_len; ++kv_id)
             {
                 const unsigned int kv_offset = q_offset + kv_id;

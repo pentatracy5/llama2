@@ -129,6 +129,7 @@ __global__ void fused_qkgemv_masked_attention_avgemv_decode_kernel(const unsigne
         __syncthreads();
 
         // tree-merge all warps' partial (running_max, running_sum, acc) into warp 0's acc
+#pragma unroll
         for (unsigned int warp_id_stride = WARPS_PER_BLOCK / 2; warp_id_stride > 0; warp_id_stride >>= 1)
         {
             if (warp_id < warp_id_stride)

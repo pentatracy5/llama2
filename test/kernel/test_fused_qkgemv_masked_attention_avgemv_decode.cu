@@ -333,6 +333,35 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, BatchExceedsGridY)
 }
 
 // ------------------------------------------------------------------
+// Test: flat q head count (9 * 32 = 288) exceeds NUM_BLOCKS_X (=256),
+// so the first 32 blocks run two grid-stride iterations. This
+// exercises shared-memory reuse (vec_scaled_q / vec_acc /
+// warp_running_*) across iterations of the persistent head loop.
+// ------------------------------------------------------------------
+TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, GridStrideMultiHead)
+{
+    const unsigned int batch_size = 9;
+    const unsigned int q_head_num = 32;
+    const unsigned int kv_head_num = 8;
+    const unsigned int kv_cache_len = 48;
+    const unsigned int head_dim = 64;
+
+    const std::vector<unsigned char> is_done(batch_size, 0);
+    const std::vector<unsigned int> kv_lens = {17, 48, 3, 33, 8, 45, 1, 16, 24};
+
+    std::vector<float> q(batch_size * q_head_num * head_dim);
+    std::vector<float> k(batch_size * kv_head_num * kv_cache_len * head_dim);
+    std::vector<float> v(k.size());
+    fill_random(q, -2.f, 2.f, 66);
+    fill_random(k, -2.f, 2.f, 67);
+    fill_random(v, -2.f, 2.f, 68);
+
+    run_decode_attention_test<float>(batch_size, q_head_num, kv_head_num,
+                                     kv_cache_len, head_dim, is_done, kv_lens,
+                                     q, k, v, 0.777f, 1e-4f);
+}
+
+// ------------------------------------------------------------------
 // Test: kv_len == 1. Softmax over a single position is exactly 1, so
 // the output must equal v[0] for every head.
 // ------------------------------------------------------------------

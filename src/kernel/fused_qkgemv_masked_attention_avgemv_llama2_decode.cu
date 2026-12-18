@@ -1,5 +1,6 @@
 #include <kernel/fused_qkgemv_masked_attention_avgemv_llama2_decode.h>
 #include <kernel/reduction.cuh>
+#include <kernel/softmax.cuh>
 #include <core/Tensor.cuh>
 #include <common/types.h>
 #include <common/macro.h>
@@ -8,24 +9,6 @@
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 #include <device_launch_parameters.h>
-
-template <typename T>
-__device__ __forceinline__ void merge_softmax_states(const float running_max_a,
-                                                     const float running_max_b,
-                                                     const float running_sum_a,
-                                                     const float running_sum_b,
-                                                     float &merged_running_max,
-                                                     float &merged_running_sum,
-                                                     T &weight_a,
-                                                     T &weight_b)
-{
-    merged_running_max = max(running_max_a, running_max_b);
-    const float w_a = running_sum_a * __expf(running_max_a - merged_running_max);
-    const float w_b = running_sum_b * __expf(running_max_b - merged_running_max);
-    merged_running_sum = w_a + w_b;
-    weight_a = static_cast<T>(w_a / merged_running_sum);
-    weight_b = static_cast<T>(1) - weight_a;
-}
 
 template <typename T>
 __global__ void fused_qkgemv_masked_attention_avgemv_llama2_decode_kernel(const unsigned int batch_size,

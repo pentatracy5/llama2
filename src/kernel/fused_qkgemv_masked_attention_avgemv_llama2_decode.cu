@@ -141,7 +141,10 @@ __global__ void fused_qkgemv_masked_attention_avgemv_llama2_decode_kernel(const 
         }
 
         if (0 == warp_id)
-            vec_qkv[q_head_offset + lane_id] = vec_acc_base[lane_id];
+        {
+            const T inv_running_sum = static_cast<T>(1.f / warp_running_sum[0]);
+            vec_qkv[q_head_offset + lane_id] = vec_acc_base[lane_id] * inv_running_sum;
+        }
 
         flat_q_head_id += flat_q_head_id_stride;
     }

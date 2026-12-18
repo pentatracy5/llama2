@@ -148,8 +148,9 @@ __global__ void fused_qkgemv_masked_attention_avgemv_decode_kernel(const unsigne
         }
 
         // store qkv from shared memory to global memory
+        const T inv_running_sum = static_cast<T>(1.f / warp_running_sum[0]);
         for (unsigned int i = tid; i < vec_head_dim; i += THREADS_PER_BLOCK)
-            vec_qkv[q_head_offset + i] = vec_acc_base[i];
+            vec_qkv[q_head_offset + i] = vec_acc_base[i] * inv_running_sum;
 
         // next q head
         flat_q_head_id += flat_q_head_id_stride;

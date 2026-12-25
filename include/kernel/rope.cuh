@@ -35,7 +35,7 @@ __device__ __forceinline__ void head_dim_128_warp_shuffle_rope(const unsigned in
         unsigned int theta_idx = lane_id_in_group * 4 + i;
         VecN<float, 2> x2;
         x2[lane_group_id] = float(x4[i]);
-        x2[1 - lane_group_id] = __shfl_xor_sync(0xffff, x2[lane_group_id], 16);
+        x2[1 - lane_group_id] = __shfl_xor_sync(0xffffffffu, x2[lane_group_id], 16);
         x2 = vec2_rope<float>(token_idx, theta_idx, head_dim, seq_len, x2);
         x4[i] = x2[lane_group_id];
     }

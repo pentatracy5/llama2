@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include <kernel/fused_qkgemv_masked_attention_avgemv_decode.h>
+#include <kernel/fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode.h>
 #include <core/Tensor.cuh>
 #include <common/config.h>
 
@@ -159,7 +159,7 @@ static void run_decode_attention_test(const unsigned int batch_size,
                           out_numel * sizeof(T), cudaMemcpyHostToDevice));
 
     // ---- launch ----
-    launch_fused_qkgemv_masked_attention_avgemv_decode<T>(is_done_d, kv_lens_d, input_d, k_d, v_d, qkv_d);
+    launch_fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode<T>(is_done_d, kv_lens_d, input_d, k_d, v_d, qkv_d);
     CUDA_KERNEL_LAUNCH_CHECK();
 
     // ---- copy results back ----
@@ -331,7 +331,7 @@ static void run_decode_attention_test(const unsigned int batch_size,
 // head_dim=32 with float -> vec_head_dim=16 < WARP_SIZE, exercises the
 // partial-warp element loops.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, SingleSeqSingleHead)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeTest, SingleSeqSingleHead)
 {
     const std::vector<unsigned char> is_done = {0};
     const std::vector<unsigned int> kv_lens = {5};
@@ -349,7 +349,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, SingleSeqSingleHead)
 // float -> vec_head_dim=64 > WARP_SIZE, exercises the cross-warp
 // acc_base hand-off.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, MultiHeadFullKvLen)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeTest, MultiHeadFullKvLen)
 {
     const std::vector<unsigned char> is_done = {0};
     const std::vector<unsigned int> kv_lens = {16};
@@ -365,7 +365,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, MultiHeadFullKvLen)
 // different kv_lens. Only the first q head of each group may write the
 // cache; the k/v values written must still match the RoPE mirror.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, GqaMultiSeq)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeTest, GqaMultiSeq)
 {
     const std::vector<unsigned char> is_done = {0, 0};
     const std::vector<unsigned int> kv_lens = {7, 20};
@@ -381,7 +381,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, GqaMultiSeq)
 // and its cache planes must be completely untouched (no RoPE, no
 // write-back), while its kv_len is deliberately valid-looking.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, DoneMask)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeTest, DoneMask)
 {
     const std::vector<unsigned char> is_done = {0, 1, 0, 0};
     const std::vector<unsigned int> kv_lens = {3, 5, 9, 16};
@@ -397,7 +397,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, DoneMask)
 // softmax over the single new token -> output == new v exactly) and
 // seq 1 has kv_len == kv_cache_len (write into the last cache slot).
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, KvLenBoundaries)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeTest, KvLenBoundaries)
 {
     const std::vector<unsigned char> is_done = {0, 0, 0, 0, 0};
     const std::vector<unsigned int> kv_lens = {1, 24, 13, 7, 2};
@@ -415,7 +415,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, KvLenBoundaries)
 // score_reduce_buffer / warp_running_*) across iterations of the
 // persistent head loop, including several seq/kv_len changes per block.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, GridStrideMultiHead)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeTest, GridStrideMultiHead)
 {
     const std::vector<unsigned char> is_done(9, 0);
     const std::vector<unsigned int> kv_lens = {17, 48, 3, 33, 8, 45, 1, 16, 24};
@@ -430,7 +430,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, GridStrideMultiHead)
 // Test: kv_len == 1 for every sequence. Softmax over a single position
 // is exactly 1, so the output must equal the (raw, un-RoPE'd) new v.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, KvLenOne)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeTest, KvLenOne)
 {
     const std::vector<unsigned char> is_done = {0, 0};
     const std::vector<unsigned int> kv_lens = {1, 1};
@@ -447,7 +447,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeTest, KvLenOne)
 // average in T; the wider tolerance accounts for half-precision
 // rounding over up to 32 update steps.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeHalfTest, GqaMultiSeq)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeHalfTest, GqaMultiSeq)
 {
     const std::vector<unsigned char> is_done = {0, 0};
     const std::vector<unsigned int> kv_lens = {32, 17};
@@ -463,7 +463,7 @@ TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeHalfTest, GqaMultiSeq)
 // head_dim=128 with half -> vec_head_dim=64 > WARP_SIZE, exercises the
 // cross-warp acc_base hand-off in the half path.
 // ------------------------------------------------------------------
-TEST(FusedQKGemvMaskedAttentionAvgEmvDecodeHalfTest, DoneMaskLongKvLen)
+TEST(FusedRopeKVCacheQKGemvMaskedAttentionAVGemvDecodeHalfTest, DoneMaskLongKvLen)
 {
     const std::vector<unsigned char> is_done = {0, 0, 1};
     const std::vector<unsigned int> kv_lens = {48, 8, 3};

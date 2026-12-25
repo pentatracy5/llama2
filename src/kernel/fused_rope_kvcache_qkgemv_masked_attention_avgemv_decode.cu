@@ -1,4 +1,4 @@
-#include <kernel/fused_qkgemv_masked_attention_avgemv_decode.h>
+#include <kernel/fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode.h>
 #include <kernel/reduction.cuh>
 #include <kernel/rope.cuh>
 #include <kernel/softmax.cuh>
@@ -12,17 +12,17 @@
 #include <device_launch_parameters.h>
 
 template <typename T>
-__global__ void fused_qkgemv_masked_attention_avgemv_decode_kernel(const unsigned int batch_size,
-                                                                   const unsigned int kv_head_num,
-                                                                   const unsigned int q_heads_per_kv_head,
-                                                                   const unsigned int kv_cache_len,
-                                                                   const unsigned int head_dim,
-                                                                   const unsigned char *__restrict__ is_done,
-                                                                   const unsigned int *__restrict__ kv_lens,
-                                                                   const T *__restrict__ input,
-                                                                   T *__restrict__ k_cache,
-                                                                   T *__restrict__ v_cache,
-                                                                   T *__restrict__ qkv)
+__global__ void fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode_kernel(const unsigned int batch_size,
+                                                                                const unsigned int kv_head_num,
+                                                                                const unsigned int q_heads_per_kv_head,
+                                                                                const unsigned int kv_cache_len,
+                                                                                const unsigned int head_dim,
+                                                                                const unsigned char *__restrict__ is_done,
+                                                                                const unsigned int *__restrict__ kv_lens,
+                                                                                const T *__restrict__ input,
+                                                                                T *__restrict__ k_cache,
+                                                                                T *__restrict__ v_cache,
+                                                                                T *__restrict__ qkv)
 {
     constexpr unsigned int VEC2_SIZE = 2;
     using VEC2 = typename VecN<T, VEC2_SIZE>;
@@ -198,12 +198,12 @@ __global__ void fused_qkgemv_masked_attention_avgemv_decode_kernel(const unsigne
 }
 
 template <typename T>
-void launch_fused_qkgemv_masked_attention_avgemv_decode(const Tensor<unsigned char> &is_done,
-                                                        const Tensor<unsigned int> &kv_lens,
-                                                        const Tensor<T> &input,
-                                                        Tensor<T> &k_cache,
-                                                        Tensor<T> &v_cache,
-                                                        Tensor<T> &qkv)
+void launch_fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode(const Tensor<unsigned char> &is_done,
+                                                                     const Tensor<unsigned int> &kv_lens,
+                                                                     const Tensor<T> &input,
+                                                                     Tensor<T> &k_cache,
+                                                                     Tensor<T> &v_cache,
+                                                                     Tensor<T> &qkv)
 {
     const unsigned int batch_size = is_done.shape()[0];
     assert(batch_size == kv_lens.shape()[0] && "Incorrect kv_lens size");
@@ -235,30 +235,30 @@ void launch_fused_qkgemv_masked_attention_avgemv_decode(const Tensor<unsigned ch
     const dim3 threads_per_block{WARP_SIZE, WARPS_PER_BLOCK};
     const dim3 n_threads{std::min(NUM_BLOCKS_X, batch_size * q_head_num) * threads_per_block.x, threads_per_block.y};
     const unsigned int shared_mem_bytes = (1 + WARPS_PER_BLOCK) * head_dim * sizeof(T) + WARPS_PER_BLOCK * 2 * sizeof(float);
-    CUDA_LAUNCH_SHAREDMEM(fused_qkgemv_masked_attention_avgemv_decode_kernel, n_threads, threads_per_block, shared_mem_bytes)(batch_size,
-                                                                                                                              kv_head_num,
-                                                                                                                              q_heads_per_kv_head,
-                                                                                                                              kv_cache_len,
-                                                                                                                              head_dim,
-                                                                                                                              is_done.data(),
-                                                                                                                              kv_lens.data(),
-                                                                                                                              input.data(),
-                                                                                                                              k_cache.data(),
-                                                                                                                              v_cache.data(),
-                                                                                                                              qkv.data());
+    CUDA_LAUNCH_SHAREDMEM(fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode_kernel, n_threads, threads_per_block, shared_mem_bytes)(batch_size,
+                                                                                                                                           kv_head_num,
+                                                                                                                                           q_heads_per_kv_head,
+                                                                                                                                           kv_cache_len,
+                                                                                                                                           head_dim,
+                                                                                                                                           is_done.data(),
+                                                                                                                                           kv_lens.data(),
+                                                                                                                                           input.data(),
+                                                                                                                                           k_cache.data(),
+                                                                                                                                           v_cache.data(),
+                                                                                                                                           qkv.data());
     CUDA_KERNEL_LAUNCH_CHECK();
 }
 
-template void launch_fused_qkgemv_masked_attention_avgemv_decode<float>(const Tensor<unsigned char> &is_done,
-                                                                        const Tensor<unsigned int> &kv_lens,
-                                                                        const Tensor<float> &input,
-                                                                        Tensor<float> &k_cache,
-                                                                        Tensor<float> &v_cache,
-                                                                        Tensor<float> &qkv);
+template void launch_fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode<float>(const Tensor<unsigned char> &is_done,
+                                                                                     const Tensor<unsigned int> &kv_lens,
+                                                                                     const Tensor<float> &input,
+                                                                                     Tensor<float> &k_cache,
+                                                                                     Tensor<float> &v_cache,
+                                                                                     Tensor<float> &qkv);
 
-template void launch_fused_qkgemv_masked_attention_avgemv_decode<half>(const Tensor<unsigned char> &is_done,
-                                                                       const Tensor<unsigned int> &kv_lens,
-                                                                       const Tensor<half> &input,
-                                                                       Tensor<half> &k_cache,
-                                                                       Tensor<half> &v_cache,
-                                                                       Tensor<half> &qkv);
+template void launch_fused_rope_kvcache_qkgemv_masked_attention_avgemv_decode<half>(const Tensor<unsigned char> &is_done,
+                                                                                    const Tensor<unsigned int> &kv_lens,
+                                                                                    const Tensor<half> &input,
+                                                                                    Tensor<half> &k_cache,
+                                                                                    Tensor<half> &v_cache,
+                                                                                    Tensor<half> &qkv);

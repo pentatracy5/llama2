@@ -35,7 +35,6 @@ __global__ void update_q_kv_lens_kernel(const unsigned int batch_size,
     __syncthreads();
     if (tid < WARPS_PER_BLOCK)
         x = shuffle_warp_reduce<WARPS_PER_BLOCK, unsigned int, MaxOp>(smem[tid]);
-    __syncthreads();
     if (tid == 0)
         max_kv_len[0] = x;
 }
